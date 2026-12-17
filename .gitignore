@@ -1,0 +1,11 @@
+__pycache__/
+*.html
+*.json
+*.csv
+!sample.csv
+.env*
+*.key
+*.pem
+.venv/
+.DS_Store
+.ruff_cache/

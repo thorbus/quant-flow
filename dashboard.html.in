@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quant Flow · Research desk</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f6;color:#112e3c;font:15px system-ui;font-variant-numeric:tabular-nums}main,header div{max-width:1150px;margin:auto;padding:0 24px}header{background:#112e3c;color:white}header div,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header div{padding-block:19px;font-size:20px;font-weight:650}em{color:#83ebcd;font-style:normal}small{color:#56717d;font-size:13px}header small{color:#b5dfda}h1{letter-spacing:-1.2px;margin:0;font-size:32px}h2{font-size:17px;margin:0 0 12px}.grid{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin:16px 0}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}section{padding:21px;border:1px solid #dae4e8;border-radius:14px;background:white;min-width:0}b{font-size:27px;display:block;margin-top:6px}.title{margin:28px 0 20px}button{padding:10px 21px;color:inherit;border:1px solid #bfced2;border-radius:9px;cursor:pointer;background:white;font-weight:600}button[aria-pressed=true]{background:#115e57;color:white;border-color:#115e57}svg{width:100%;display:block}p{color:#536d79;font-size:13px;line-height:1.6}.band{display:flex;justify-content:space-between;padding:14px 0;border-bottom:1px solid #edf1f2;font-weight:650}.scroll{overflow:auto;max-height:340px}table{width:100%;text-align:right;border-collapse:collapse;white-space:nowrap;font-size:14px}td,th{padding:10px;border-bottom:1px solid #edf1f2}th{position:sticky;top:0;background:white;color:#526c77}td:first-child,th:first-child{text-align:left}.up{color:#00785c}.down{color:#b54132}footer{padding:20px 0 36px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}section{padding:14px}main{padding:0 12px}b{font-size:21px}}
+</style>
+<header><div><span><em>◩</em> &nbsp;Quant Flow</span><small id="source"></small></div></header>
+<main><div class="row title"><div><h1>Strategy overview</h1><small id="asof"></small></div><div><button>Channel</button> <button>Flow</button></div></div>
+<div id="stats" class="stats"></div><div class="grid"><section><div class="row"><h2>Equity after costs</h2><small id="value"></small></div><div id="chart"></div><small id="desc"></small></section>
+<section><h2>Resampled returns</h2><p>1,000 paths · Seven-day blocks · Same horizon</p><div id="bands"></div><p>Each path draws from this sample only. Unseen conditions may produce larger losses.</p></section></div>
+<section><div class="row"><h2>Closed trades</h2><small id="position"></small></div><div class="scroll"><table><thead><tr><th>Entry · UTC</th><th>Side</th><th>Units</th><th>Entry</th><th>Exit</th><th>Reason</th><th>Net P&amp;L</th></tr></thead><tbody id="ledger"></tbody></table></div></section>
+<footer><small>Offline simulation · Results in quote units · No exchange connection</small></footer></main>
+<script>
+const data=__REPORT__, el=id=>document.getElementById(id),money=x=>x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),pct=x=>(100*x).toFixed(2)+'%',tone=x=>x<0?'down':'up'
+el('source').textContent=data.source+'   /   '+data.mode
+el('asof').textContent='Through '+data.through.slice(0,16).replace('T',' ')+' UTC · '+data.fee+' bps per side'
+function show(rule){
+document.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.textContent===rule))
+const m=data.models[rule], v=m.curve, last=v.at(-1),t=m.trades
+el('stats').innerHTML=[['Ending equity',money(last)],['Net return',pct(last/10000-1),tone(last-10000)],['Max drawdown',pct(m.drawdown)],['Closed trades',t.length]].map(([k,n,c])=>'<section><small>'+k+'</small><b class="'+(c||'')+'">'+n+'</b></section>').join('')
+el('bands').innerHTML=m.range?m.range.map((x,i)=>'<div class="band"><small>'+['5th percentile','Median','95th percentile'][i]+'</small><span class="'+tone(x)+'">'+pct(x)+'</span></div>').join(''):'Seven daily marks required'
+el('desc').textContent=rule==='Flow'?'Signed taker volume with rising open interest':'Close beyond the previous 11 bars’ price range'
+el('position').textContent='Current position · '+m.position
+el('ledger').innerHTML=t.slice().reverse().map(r=>'<tr><td>'+r.entry.slice(0,16).replace('T',' ')+'</td><td>'+r.side+'</td><td>'+r.units.toFixed(3)+'</td><td>'+money(r.price)+'</td><td>'+money(r.exit_price)+'</td><td>'+r.reason+'</td><td class="'+tone(r.net)+'">'+money(r.net)+'</td></tr>').join('')
+let low=v.reduce((a,b)=>Math.min(a,b),9999),high=v.reduce((a,b)=>Math.max(a,b),10001)
+const x=i=>70+590*i/Math.max(1,v.length-1), y=a=>16+175*(high-a)/(high-low)
+let svg='<svg viewBox="0 0 670 215" role="img" aria-label="Equity by completed hour">'
+for(let i=0;i<=4;i++){let a=low+(high-low)*i/4;svg+='<path stroke="#e5edef" d="M70 '+y(a)+'H660"/><text font-size="12" fill="#536d79" y="'+(y(a)+4)+'">'+money(a)+'</text>'}
+svg+='<path stroke="#94a7b0" stroke-dasharray="4 4" d="M70 '+y(10000)+'H660"/><polyline fill="none" stroke="#00816b" stroke-width="1.8" points="'+v.map((a,i)=>x(i)+','+y(a)).join(' ')+'"/><circle id="pt" fill="#112e3c" r="4" cx="'+x(v.length-1)+'" cy="'+y(last)+'"/></svg>'
+el('chart').innerHTML=svg
+function mark(i){el('value').textContent='Hour '+i+' · '+money(v[i]);el('pt').setAttribute('cx',x(i));el('pt').setAttribute('cy',y(v[i]))}
+mark(v.length-1)
+el('chart').onpointermove=e=>{const box=el('chart').getBoundingClientRect();mark(Math.round(Math.max(0,Math.min(1,((e.clientX-box.left)*670/box.width-70)/590))*(v.length-1)))}
+}
+document.querySelectorAll('button').forEach(b=>b.onclick=()=>show(b.textContent))
+show('Channel')
+</script></html>
